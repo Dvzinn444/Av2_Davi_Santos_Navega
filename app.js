@@ -197,3 +197,143 @@ function mostrarPainel() {
     carregarServicos();
     carregarAgendamentos();
 }
+
+function configurarAbas() {
+    var botoes = document.querySelectorAll('.tab-btn');
+    for (var i = 0; i < botoes.length; i++) {
+        botoes[i].addEventListener('click', function(e) {
+            for (var j = 0; j < botoes.length; j++) {
+                botoes[j].classList.remove('active');
+                botoes[j].style.borderBottom = 'none';
+                botoes[j].style.color = '#4a4a4a';
+                botoes[j].style.marginBottom = '0';
+            }
+            e.target.classList.add('active');
+            e.target.style.borderBottom = '3px solid #c98080';
+            e.target.style.color = '#c98080';
+            e.target.style.marginBottom = '-2px';
+            var tabs = document.querySelectorAll('.tab-content');
+            for (var k = 0; k < tabs.length; k++) {
+                tabs[k].style.display = 'none';
+            }
+            get(e.target.dataset.tab + '-tab').style.display = 'block';
+        });
+    }
+}
+
+function carregarServicos() {
+    fetchJson('services').then(function(resposta) {
+        if (resposta.success) {
+            servicos = resposta.services;
+            renderizarServicos();
+        }
+    });
+}
+
+function renderizarServicos() {
+    var container = get('services-container');
+    if (!container) return;
+    if (servicos.length === 0) {
+        container.innerHTML = '<p class="empty-state">Nenhum servi�o dispon�vel</p>';
+        return;
+    }
+    var html = '';
+    for (var i = 0; i < servicos.length; i++) {
+        var s = servicos[i];
+        html += '<div class="service-card" onclick="abrirModalAgendamento(' + s.id + ', \'' + s.name + '\', ' + s.price + ', ' + s.duration + ')">';
+        html += '<h3 class="service-name">' + s.name + '</h3>';
+        html += '<p class="service-description">' + s.description + '</p>';
+        html += '<div class="service-details">';
+        html += '<span class="service-price">R$ ' + s.price.toFixed(2) + '</span>';
+        html += '<span class="service-duration">' + s.duration + ' min</span>';
+        html += '</div></div>';
+    }
+    container.innerHTML = html;
+}
+
+function abrirModalAgendamento(idServico, nomeServico, preco, duracao) {
+    get('appointment-service-id').value = idServico;
+    get('appointment-service-label').textContent = nomeServico + ' - R$ ' + preco.toFixed(2) + ' (' + duracao + 'min)';
+    var amanha = new Date();
+    amanha.setDate(amanha.getDate() + 1);
+    get('appointment-date').min = amanha.toISOString().slice(0, 10);
+    get('appointment-time').value = '09:00';
+    get('appointment-modal').classList.add('active');
+}
+
+function fecharModal() {
+    get('appointment-modal').classList.remove('active');
+    get('appointment-form').reset();
+}
+
+function processarCriarAgendamento(e) {
+    e.preventDefault();
+    var service_id = get('appointment-service-id').value;
+    var appointment_date = get('appointment-date').value + 'T' + get('appointment-time').value;
+    var notes = get('appointment-notes').value;
+    fetchJson('create_appointment', { service_id: service_id, appointment_date: appointment_date, notes: notes }).then(function(resposta) {
+        if (resposta.ok) {
+            msg('sucesso', resposta.message);
+            fecharModal();
+            carregarAgendamentos();
+        } else {
+            msg('erro', resposta.error || 'Erro ao criar agendamento');
+        }
+    });
+}
+
+function carregarAgendamentos() {
+    fetchJson('appointments').then(function(resposta) {
+        if (resposta.success) {
+            renderizarAgendamentos(resposta.appointments);
+        }
+    });
+}
+
+function renderizarAgendamentos(agendamentos) {
+    var container = get('appointments-container');
+    if (!container) return;
+    if (agendamentos.length === 0) {
+        container.innerHTML = '<div class="empty-state"><div class="empty-icon">??</div><p>Voc� ainda n�o tem agendamentos</p><button class="btn btn-primary btn-small" onclick="document.querySelector(\'[data-tab=services]\').click()" style="max-width: 200px;">Marcar um agora</button></div>';
+        return;
+    }
+    var html = '<div class="appointments-list">';
+    for (var i = 0; i < agendamentos.length; i++) {
+        var a = agendamentos[i];
+        html += '<div class="appointment-card">';
+        html += '<div class="appointment-header">';
+        html += '<h3 class="appointment-service">' + a.service_name + '</h3>';
+        html += '<span class="appointment-status ' + a.status.toLowerCase() + '">' + a.status + '</span>';
+        html += '</div>';
+        html += '<div class="appointment-details">';
+        html += '<div class="appointment-detail"><div class="appointment-detail-label">?? Data</div><div class="appointment-detail-value">' + formatarData(a.appointment_date) + '</div></div>';
+        html += '<div class="appointment-detail"><div class="appointment-detail-label">? Hora</div><div class="appointment-detail-value">' + formatarHora(a.appointment_date) + '</div></div>';
+        html += '<div class="appointment-detail"><div class="appointment-detail-label">?? Valor</div><div class="appointment-detail-value">R$ ' + a.price.toFixed(2) + '</div></div>';
+        html += '<div class="appointment-detail"><div class="appointment-detail-label">?? Dura��o</div><div class="appointment-detail-value">' + a.duration + ' min</div></div>';
+        html += '</div>';
+        if (a.notes) {
+            html += '<div class="appointment-notes"><div class="appointment-notes-label">?? Observa��es:</div>' + a.notes + '</div>';
+        }
+        html += '</div>';
+    }
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+function formatarData(data) {
+    return new Date(data).toLocaleDateString('pt-BR', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+function formatarHora(data) {
+    return new Date(data).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+function processarSaida() {
+    fetchJson('logout').then(function() {
+        sessionStorage.removeItem('usuario');
+        usuarioAtual = null;
+        mostrarAutenticacao();
+    });
+}
+
+document.addEventListener('DOMContentLoaded', init);
