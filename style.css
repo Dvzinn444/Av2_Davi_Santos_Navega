@@ -416,23 +416,60 @@ body {
     top: 0;
     width: 100%;
     height: 100%;
+    overflow: hidden;
     background-color: rgba(0, 0, 0, 0.4);
     animation: fadeIn 0.3s ease;
 }
 
 .modal.active {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
+    min-height: 100vh;
+    padding: 1.5rem 1rem;
 }
 
 .modal-content {
+    position: relative;
+    margin: 2rem auto;
     background-color: var(--light);
-    padding: 2rem;
+    padding: 1rem;
     border-radius: 15px;
-    width: 90%;
-    max-width: 500px;
+    width: min(540px, 92%);
+    max-width: 540px;
+    max-height: calc(100vh - 4rem);
+    overflow-y: scroll;
+    overflow-x: hidden;
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+}
+
+.modal-content::-webkit-scrollbar {
+    width: 10px;
+}
+
+.modal-content::-webkit-scrollbar-track {
+    background: #f0e6e6;
+    border-radius: 999px;
+}
+
+.modal-content::-webkit-scrollbar-thumb {
+    background: #c98080;
+    border-radius: 999px;
+}
+
+.modal-content {
+    scrollbar-width: thin;
+    scrollbar-color: #c98080 #f0e6e6;
+}
+
+.modal-title {
+    user-select: none;
+}
+
+.modal-title:active {
+    cursor: grabbing;
 }
 
 .modal-title {
