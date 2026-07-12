@@ -1,9 +1,10 @@
 import { fetchJson } from './api.js';
-import { get, on, msg, formatarData, formatarHora } from './utils.js';
-import { mostrarAutenticacao, mostrarPainel, configurarAbas, renderizarServicos, renderizarAgendamentos, abrirModalAgendamento, fecharModal } from './ui.js';
+import { get, msg } from './util.js';
+import { mostrarAutenticacao, mostrarPainel, configurarAbas, renderizarServicos, renderizarAgendamentos, abrirModalAgendamento, fecharModal, popularSeletoresAgendamento } from './interface.js';
 
 var usuarioAtual = JSON.parse(sessionStorage.getItem('usuario') || 'null');
 var servicos = [];
+var funcionarios = [];
 
 function processarLogin(e) {
     e.preventDefault();
@@ -55,20 +56,42 @@ function alternarFormulario(e) {
 function carregarServicos() {
     fetchJson('services').then(function(resposta) {
         if (resposta.success) {
-            servicos = resposta.services;
+            servicos = resposta.services || [];
+            window.__salonServicos = servicos;
+            popularSeletoresAgendamento(servicos, funcionarios);
             renderizarServicos(servicos, abrirModalAgendamento);
+        }
+    });
+}
+
+function carregarFuncionarios() {
+    fetchJson('employees').then(function(resposta) {
+        if (resposta.success) {
+            funcionarios = resposta.employees || [];
+            window.__salonFuncionarios = funcionarios;
+            popularSeletoresAgendamento(servicos, funcionarios);
         }
     });
 }
 
 function processarCriarAgendamento(e) {
     e.preventDefault();
-    var service_id = get('appointment-service-id').value;
-    var appointment_date = get('appointment-date').value + 'T' + get('appointment-time').value;
+    var serviceId = (get('appointment-service-id').value || get('appointment-service-select').value || '').toString();
+    var employeeId = (get('appointment-employee-select').value || '').toString();
+    if (!serviceId || !employeeId) {
+        msg('erro', 'Selecione um serviço e um funcionário para continuar.');
+        return;
+    }
+    var appointmentDate = get('appointment-date').value + 'T' + get('appointment-time').value;
     var notes = get('appointment-notes').value;
-    fetchJson('create_appointment', { service_id: service_id, appointment_date: appointment_date, notes: notes }).then(function(resposta) {
+    var paymentMethod = get('appointment-payment-method').value || 'pix';
+    fetchJson('create_appointment', { service_id: serviceId, employee_id: employeeId, appointment_date: appointmentDate, notes: notes, payment_method: paymentMethod }).then(function(resposta) {
         if (resposta.ok) {
-            msg('sucesso', resposta.message);
+            var mensagem = resposta.message || 'Agendamento criado com sucesso';
+            if (resposta.payment_received) {
+                mensagem += ' Pagamento recebido via ' + (resposta.payment_method === 'card' ? 'cartão' : 'Pix') + '.';
+            }
+            msg('sucesso', mensagem);
             fecharModal();
             carregarAgendamentos();
         } else {
@@ -102,6 +125,7 @@ function init() {
         });
         configurarAbas();
         carregarServicos();
+        carregarFuncionarios();
         carregarAgendamentos();
     } else {
         mostrarAutenticacao(processarLogin, processarRegistro, alternarFormulario);
